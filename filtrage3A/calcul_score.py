@@ -4,10 +4,8 @@ Méthode 1 : on ne garde que les hypothèses de Hypothèses.csv marquées métho
 qui sont toutes en faveur d'IPS.
 score = moyenne pondérée = somme(Poids x Importance x [hypothèse vérifiée]) / somme(Importance)
 score max = somme(Poids x Importance) / somme(Importance) (toutes les hypothèses vérifiées).
-Même un étudiant résolu à aller en IPS n'atteint pas le score max mais environ 80 % :
-score IPS de référence = 0.8 x score max.
-Proche de 0 -> ASTRE, proche du score IPS de référence -> IPS,
-proche de score IPS de référence / 2 -> Indécis.e.
+Proche de 0 -> ASTRE, proche du score max -> IPS,
+autour de 50 % du score max (± DEMI_LARGEUR_INDECIS x score max) -> Indécis.e.
 
 Méthode 2 : hypothèses IPS (poids > 0) et hypothèses ASTRE (poids < 0) marquées méthode 2.
 Moyenne pondérée : les sommes sont divisées par somme(Importance) de toutes les
@@ -43,9 +41,7 @@ FICHIER_SCORES = DOSSIER / "score.csv"
 METHODES = (1, 2, 3)
 # Méthodes dont le score est une moyenne pondérée (divisé par la somme des importances)
 METHODES_MOYENNE = (1, 2)
-# Part du score max atteinte par un étudiant résolu à aller en IPS
-PART_SCORE_IPS = 0.8
-# Méthode 1 : Indécis.e si |score - score_ref / 2| <= DEMI_LARGEUR_INDECIS x score_ref
+# Méthode 1 : Indécis.e si |score - score_max / 2| <= DEMI_LARGEUR_INDECIS x score_max
 # Méthode 2 : Indécis.e si |part IPS - 0.5| <= DEMI_LARGEUR_INDECIS
 DEMI_LARGEUR_INDECIS = 0.1
 # Méthode 3 : nombre de clusters libres de K-means (IPS / ASTRE)
@@ -61,6 +57,9 @@ ENTREPRISES_EMBARQUE = ["stmicro", "thales", "airbus", "safran", "naval", "sii"]
 ENTREPRISES_LOGICIEL = ["meta", "google", "apple", "covea", "sopra"]
 LANGAGES_BAS_NIVEAU = ("c", "c++", "assembleur", "rust")
 LANGAGES_INTERFACE = ("web", "java", "wordpress", "c#")
+MATIERES_MATERIEL = ["electronique", "physique", "architecture materiel"]
+ACTU_MATERIEL = ["robots", "espace", "voitures electriques"]
+ACTU_LOGICIEL = ["jeux video", "realite virtuelle", "smartphones"]
 
 
 def normaliser(texte):
@@ -77,16 +76,6 @@ def langages(texte):
     """Liste des langages cités ; on retire le contenu des parenthèses avant de découper."""
     texte = re.sub(r"\([^)]*\)", "", texte)
     return [l.strip(" ?") for l in texte.split(",") if l.strip(" ?")]
-
-
-def heures(texte):
-    """Heures de jeu : 'Pas du tout' -> 0, 'Ou plus' -> 9, sinon le nombre."""
-    texte = normaliser(texte).strip()
-    if texte in ("", "pas du tout"):
-        return 0
-    if texte == "ou plus":
-        return 9
-    return float(texte)
 
 
 def charger_hypotheses(methode):
@@ -106,61 +95,26 @@ def charger_hypotheses(methode):
 
 def evaluer(rep):
     """Renvoie {ID hypothèse: True/False} pour un étudiant."""
-    filiere = normaliser(rep[2])
     matieres = normaliser(rep[3])
-    heures_jeu = heures(rep[5])
-    jeu = normaliser(rep[6])
-    linux_perso = normaliser(rep[7]) == "oui"
-    programme_perso = normaliser(rep[8]) == "oui"
     langs = langages(normaliser(rep[9]))
-    notes = normaliser(rep[10])
-    ia_position = normaliser(rep[11])
-    attrait = normaliser(rep[13])
-    taille = normaliser(rep[14])
-    pays = normaliser(rep[15])
-    interface = normaliser(rep[17])
     actu = normaliser(rep[18])
-    os_ = normaliser(rep[19])
     entreprises = normaliser(rep[20])
+    vise_logiciel = contient(entreprises, ENTREPRISES_LOGICIEL)
 
+    # Une hypothèse IPS et une hypothèse ASTRE par thème, dans le même ordre :
+    # matières, langage, entreprises, actualité.
     return {
-        "H1": contient(matieres, ["informatique", "poo", "coo"]),
-        "H2": not contient(matieres, ["electronique", "physique", "architecture materiel"]),
-        "H3": any(l.startswith(LANGAGES_INTERFACE) for l in langs),
-        "H4": bool(langs) and not any(l in LANGAGES_BAS_NIVEAU for l in langs),
-        "H5": "informatique" in filiere or "prepa bl" in filiere,
-        "H6": programme_perso,
-        "H7": heures_jeu >= 2,
-        "H8": contient(jeu, ["graphismes", "gameplay"]),
-        "H9": not linux_perso,
-        "H10": "macos" in os_,
-        "H11": contient(entreprises, ENTREPRISES_LOGICIEL),
-        "H12": not contient(entreprises, ENTREPRISES_EMBARQUE),
-        "H13": contient(actu, ["jeux video", "realite virtuelle", "smartphones"]),
-        "H14": not contient(actu, ["robots", "espace", "voitures electriques"]),
-        "H15": "j'aime pas" in interface,
-        "H16": contient(matieres, ["anglais", "ppp"]),
-        "H17": ia_position == "pour",
-        "H18": "renomm" in attrait,
-        "H19": contient(taille, ["<10", "10-15"]),
-        "H20": "ordinateur" in notes,
-        # Hypothèses ASTRE (méthode 2)
-        "H21": contient(matieres, ["electronique", "physique", "architecture materiel"]),
-        "H22": any(l in LANGAGES_BAS_NIVEAU for l in langs),
-        "H23": linux_perso,
-        "H24": contient(os_, ["linux", "ubuntu", "debian", "fedora", "arch"]),
-        "H25": contient(entreprises, ENTREPRISES_EMBARQUE),
-        "H26": contient(entreprises, ["sncf", "vinci"]),
-        "H27": contient(actu, ["robots", "espace", "voitures electriques"]),
-        "H28": contient(filiere, ["prepa scientifique", "bts", "technologie"]),
-        "H29": "maths" in matieres and "informatique" not in matieres,
-        "H30": heures_jeu == 0,
-        "H31": "difficulte" in jeu,
-        "H32": "fait l'affaire" in interface,
-        "H33": ia_position == "contre",
-        "H34": "+1000" in taille,
-        "H35": "allemagne" in pays,
-        "H36": "cybersecurite" in actu and linux_perso,
+        # Hypothèses IPS (H1 : méthode 1 seulement ; H2 à H4 : méthodes 1, 2, 3)
+        "H1": not contient(matieres, MATIERES_MATERIEL),
+        "H2": any(l.startswith(LANGAGES_INTERFACE) for l in langs),
+        "H3": vise_logiciel,
+        "H4": contient(actu, ACTU_LOGICIEL),
+        # Hypothèses ASTRE (méthodes 2, 3)
+        "H5": contient(matieres, MATIERES_MATERIEL),
+        "H6": any(l in LANGAGES_BAS_NIVEAU for l in langs),
+        # Presque tous les étudiants citent l'embarqué : seul un choix 100 % embarqué est un signal
+        "H7": contient(entreprises, ENTREPRISES_EMBARQUE) and not vise_logiciel,
+        "H8": contient(actu, ACTU_MATERIEL),
     }
 
 
@@ -198,16 +152,10 @@ def calculer_score_max(methode=1):
     return total / diviseur_methode(methode)
 
 
-def score_reference(score_max):
-    """Score d'un étudiant résolu à aller en IPS (80 % du score max)."""
-    return PART_SCORE_IPS * score_max
-
-
 def bornes_indecis(score_max):
-    """(borne basse, borne haute) de la zone Indécis.e, autour de score_ref / 2."""
-    ref = score_reference(score_max)
-    return (ref / 2 - DEMI_LARGEUR_INDECIS * ref,
-            ref / 2 + DEMI_LARGEUR_INDECIS * ref)
+    """(borne basse, borne haute) de la zone Indécis.e, autour de 50 % du score max."""
+    return (score_max / 2 - DEMI_LARGEUR_INDECIS * score_max,
+            score_max / 2 + DEMI_LARGEUR_INDECIS * score_max)
 
 
 def prediction(score, score_max):
@@ -356,8 +304,7 @@ if __name__ == "__main__":
         if methode == 1:
             score_max = calculer_score_max(1)
             basse, haute = bornes_indecis(score_max)
-            print(f"Score max : {score_max:.3f} | score IPS de référence ({PART_SCORE_IPS:.0%}) : "
-                  f"{score_reference(score_max):.3f} | Indécis.e entre {basse:.3f} et {haute:.3f}")
+            print(f"Score max : {score_max:.3f} | Indécis.e entre {basse:.3f} et {haute:.3f}")
         for etudiant, (ips, astre) in scores.items():
             if methode == 1:
                 detail = f"{ips:.3f}"

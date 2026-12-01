@@ -22,8 +22,8 @@ from matplotlib.lines import Line2D
 from matplotlib.transforms import blended_transform_factory
 from matplotlib.patches import Circle, Patch
 
-from calcul_score import (CLUSTER_INDECIS, K_CLUSTERS, PART_SCORE_IPS, bornes_indecis,
-                          calculer_score_max, clustering, distance2, part_ips, score_reference)
+from calcul_score import (CLUSTER_INDECIS, K_CLUSTERS, bornes_indecis, calculer_score_max,
+                          clustering, distance2, part_ips)
 
 # Au-delà de ce nombre d'étudiants, on masque les numéros sous les barres et les étiquettes
 # de prédiction de la méthode 2 (le détail reste accessible au survol)
@@ -75,16 +75,12 @@ def tracer_methode1(ax, lignes):
     couleurs = [COULEURS.get(l["prediction"], COULEUR_INDECIS) for l in lignes]
 
     score_max = calculer_score_max(1)
-    ref = score_reference(score_max)
     basse, haute = bornes_indecis(score_max)
 
-    # Zone d'indécision autour de score_ref / 2
+    # Zone d'indécision autour de 50 % du score max
     ax.axhspan(basse, haute, color="#f0f0f0", zorder=0)
     barres = ax.bar(etudiants, valeurs, color=couleurs, width=0.6)
-    ax.axhline(ref / 2, color="#999999", linewidth=1, linestyle="--")
-    ax.axhline(ref, color=COULEUR_IPS, linewidth=1, linestyle=":")
-    ax.text(len(etudiants) - 0.5, ref, f"IPS résolu ({PART_SCORE_IPS:.0%} du max = {ref:.2f})",
-            ha="right", va="bottom", fontsize=8, color="#555555")
+    ax.axhline(score_max / 2, color="#999999", linewidth=1, linestyle="--")
     ax.set_ylim(0, score_max)
 
     mettre_en_forme(ax, "Score de prédiction de filière par étudiant — méthode 1",
@@ -175,9 +171,21 @@ def tracer_methode3(ax, lignes):
     ax.text(limite * 0.03, limite * 0.97, "↑ profil ASTRE", ha="left", va="top",
             fontsize=9, color=COULEUR_TEXTE)
 
-    # Points colorés selon le cluster (prédiction écrite par calcul_score.py)
-    couleurs = [COULEURS.get(l["prediction"], COULEUR_INDECIS) for l in lignes]
-    ax.scatter(ips, astre, s=70, c=couleurs, edgecolor="white", linewidth=1.5, zorder=3)
+    # Points colorés selon le cluster (prédiction écrite par calcul_score.py).
+    # Des étudiants peuvent avoir exactement les mêmes scores : on les regroupe en un seul
+    # point, plus gros, dont l'étiquette liste tous les numéros (sinon un point en cache un autre).
+    groupes = {}
+    for l in lignes:
+        groupes.setdefault((l["ips"], l["astre"]), []).append(l)
+    for (x, y), membres in groupes.items():
+        couleur = COULEURS.get(membres[0]["prediction"], COULEUR_INDECIS)
+        ax.scatter(x, y, s=70 * len(membres), color=couleur, edgecolor="white",
+                   linewidth=1.5, zorder=3)
+        etiquette = "\n".join(m["etudiant"] for m in membres)
+        if len(membres) > 1:
+            etiquette += f"\n(×{len(membres)}, mêmes scores)"
+        ax.annotate(etiquette, (x, y), xytext=(6, 4), textcoords="offset points",
+                    fontsize=8, color=COULEUR_TEXTE, va="bottom", zorder=5)
 
     # Clusters recalculés avec le même K-means : un cercle par cluster non vide,
     # centré sur le centre du cluster et passant juste au-delà du point le plus éloigné
@@ -192,11 +200,9 @@ def tracer_methode3(ax, lignes):
         ax.add_patch(Circle(ctr, rayon, facecolor=couleur, alpha=0.08, zorder=1))
         ax.add_patch(Circle(ctr, rayon, fill=False, edgecolor=couleur, linewidth=1.5,
                             linestyle="--", zorder=2))
+        # Centre sous les points (zorder 2.5 < 3) : un étudiant proche du centre reste visible
         ax.scatter(*ctr, marker="X", s=160, color=COULEUR_TEXTE, edgecolor="white",
-                   linewidth=1.5, zorder=4)
-    for l in lignes:
-        ax.annotate(l["etudiant"], (l["ips"], l["astre"]), xytext=(6, 4),
-                    textcoords="offset points", fontsize=8, color=COULEUR_TEXTE)
+                   linewidth=1.5, zorder=2.5)
 
     ax.set_xlim(0, limite)
     ax.set_ylim(0, limite)

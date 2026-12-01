@@ -54,12 +54,49 @@ Chaque hypothèse vérifiée rapporte **Poids × Importance** à l'étudiant. Po
 le total est ensuite divisé par la somme des importances (**moyenne pondérée**). La méthode 3
 garde les sommes brutes.
 
+### Sélection des hypothèses les plus discriminantes
+
+Nous avions d'abord formulé 36 hypothèses. Nous n'en gardons que **8** : **une hypothèse IPS
+et une hypothèse ASTRE pour chacune des quatre questions** qui séparent le mieux le *hardware*
+du *software*. H1 à H4 et H5 à H8 suivent le même ordre de thèmes.
+
+| Thème | IPS | ASTRE |
+|---|---|---|
+| Matières préférées | H1 (ni Électronique, ni Physique, ni Archi.) | H5 (Électronique, Physique ou Archi.) |
+| Langage préféré | H2 (Web, Java, C#, WordPress) | H6 (C, C++, Assembleur, Rust) |
+| Entreprises visées | H3 (au moins une du logiciel) | H7 (embarqué **et aucune** du logiciel) |
+| Sujets d'actualité | H4 (Jeux vidéo, VR, Smartphones) | H8 (Robots, Espace, Voitures élec.) |
+
+Les hypothèses ont été retirées selon quatre critères :
+
+- **importance faible (≤ 2)** : le lien avec la filière est trop indirect (jeux vidéo, IA,
+  prise de notes, taille d'entreprise, pays, interface du questionnaire…) ;
+- **aucun pouvoir de séparation dans les réponses** : hypothèse vérifiée par personne
+  (MacOS, Allemagne, Cybersécurité + Linux) ou par autant de profils IPS que ASTRE
+  (Informatique parmi les matières préférées, usage de Linux, programmation personnelle) ;
+- **hypothèses trop semblables, fusionnées** : sur une même question, nous avions une hypothèse
+  « cite X » et une hypothèse « ne cite aucun Y » (ex. « cite Web/Java » et « ne cite aucun
+  langage bas niveau »). Elles mesuraient presque la même chose : nous gardons seulement la
+  première ;
+- **thème trop rare** : la formation d'origine (informatique / prépa scientifique) n'était
+  vérifiée que par 1 étudiant côté IPS et avait une importance de 2 côté ASTRE. La retirer ne
+  change aucune prédiction.
+
+**Cas des entreprises (H7)** : presque tous les étudiants citent Thalès, Airbus ou
+STMicroelectronics, quelle que soit leur filière. « Vise une entreprise de l'embarqué » était
+vérifiée par 9 étudiants sur 10 et tirait tous les scores vers ASTRE. Seul un choix
+**exclusivement** embarqué (aucune entreprise du logiciel) est donc compté comme signal ASTRE.
+
+**Équilibre** : H8 (Robots, Espace…) a une importance de 1, car des étudiants au profil IPS
+cochent aussi ces sujets. Le score maximal IPS (13) est ainsi égal au score maximal ASTRE (13)
+dans les méthodes 2 et 3.
+
 > Pour ajouter une hypothèse : ajoutez une ligne dans `Hypothèses.csv`, puis la condition
 > correspondante dans la fonction `evaluer` de `calcul_score.py`.
 
 ## Méthode 1 : score IPS seul
 
-**Principe** : on n'utilise que des hypothèses en faveur d'IPS (20 hypothèses, H1 à H20).
+**Principe** : on n'utilise que des hypothèses en faveur d'IPS (4 hypothèses : H1 à H4).
 Un étudiant qui en vérifie beaucoup est IPS. Un étudiant qui en vérifie peu est ASTRE.
 
 ```
@@ -69,18 +106,15 @@ score = Σ (Poids × Importance × [hypothèse vérifiée]) / Σ Importance
 C'est une moyenne pondérée : la somme est divisée par la somme des importances des hypothèses
 de la méthode 1.
 
-Certaines hypothèses portent sur l'**absence** d'un signal ASTRE (« ne cite aucun langage bas
-niveau », « ne vise aucune entreprise de l'embarqué »…). Ainsi, un profil IPS peut vraiment
-obtenir un score élevé.
+H1 porte sur l'**absence** d'un signal ASTRE (« ne cite ni Électronique, ni Physique… ») : un
+profil IPS qui ne cite aucune matière informatique peut ainsi quand même marquer des points.
 
 **Classement** :
 
-- le **score max** est obtenu quand toutes les hypothèses sont vérifiées (0.913) ;
-- même un étudiant résolu à aller en IPS ne vérifie pas tout. On prend donc comme **référence IPS
-  80 % du score max** (0.731) ;
-- **Indécis.e** : autour de la moitié de cette référence (0.365), à ± 10 % de la référence, soit
-  entre 0.292 et 0.438 ;
-- au-dessous de 0.292 : **ASTRE** ; au-dessus de 0.438 : **IPS**.
+- le **score max** est obtenu quand toutes les hypothèses sont vérifiées (1) ;
+- **Indécis.e** : autour de **50 % du score max** (0.5), à ± 10 % du score max, soit
+  entre 0.4 et 0.6 ;
+- au-dessous de 0.4 : **ASTRE** ; au-dessus de 0.6 : **IPS**.
 
 Ces valeurs sont recalculées automatiquement à partir de `Hypothèses.csv`.
 
@@ -88,7 +122,7 @@ Ces valeurs sont recalculées automatiquement à partir de `Hypothèses.csv`.
 
 ## Méthode 2 : signaux IPS contre signaux ASTRE
 
-**Principe** : on ajoute des hypothèses en faveur d'ASTRE (poids négatif, H21 à H36), puis on
+**Principe** : on ajoute des hypothèses en faveur d'ASTRE (poids négatif, H5 à H8), puis on
 compare les deux familles de signaux.
 
 ```
@@ -101,8 +135,8 @@ part IPS    = score IPS / (score IPS + score ASTRE)
 comme ASTRE. Les deux scores sont donc des moyennes pondérées sur la même base, ce qui les
 rend comparables.
 
-Les hypothèses « par absence » de la méthode 1 (H2, H4, H9, H12, H14) ne sont **pas** utilisées
-ici. Elles sont remplacées par leur équivalent ASTRE, par exemple « cite Électronique ».
+L'hypothèse « par absence » de la méthode 1 (H1) n'est **pas** utilisée ici. Elle est remplacée
+par son équivalent ASTRE (H5, « cite Électronique, Physique ou Archi. »).
 Sinon, une même réponse compterait deux fois.
 
 **Classement** (sur la part IPS) :
@@ -154,7 +188,6 @@ cercle et son centre est marqué d'une croix.
 
 | Paramètre | Fichier | Valeur | Effet |
 |---|---|---|---|
-| `PART_SCORE_IPS` | `calcul_score.py` | 0.8 | Méthode 1 : part du score max atteinte par un étudiant résolu à aller en IPS. |
 | `DEMI_LARGEUR_INDECIS` | `calcul_score.py` | 0.1 | Méthodes 1 et 2 : largeur de la zone Indécis.e. |
 | `K_CLUSTERS` | `calcul_score.py` | 2 | Méthode 3 : nombre de clusters libres. |
 | `CLUSTER_INDECIS` | `calcul_score.py` | True | Méthode 3 : ajoute (ou non) le cluster Indécis.e sur la diagonale. |
