@@ -2,22 +2,25 @@
 
 Méthode 1 : on ne garde que les hypothèses de Hypothèses.csv marquées méthode 1,
 qui sont toutes en faveur d'IPS.
-score = somme(Poids x Importance x [hypothèse vérifiée])
-score max = somme(Poids x Importance) (toutes les hypothèses vérifiées).
+score = moyenne pondérée = somme(Poids x Importance x [hypothèse vérifiée]) / somme(Importance)
+score max = somme(Poids x Importance) / somme(Importance) (toutes les hypothèses vérifiées).
 Même un étudiant résolu à aller en IPS n'atteint pas le score max mais environ 80 % :
 score IPS de référence = 0.8 x score max.
 Proche de 0 -> ASTRE, proche du score IPS de référence -> IPS,
 proche de score IPS de référence / 2 -> Indécis.e.
 
 Méthode 2 : hypothèses IPS (poids > 0) et hypothèses ASTRE (poids < 0) marquées méthode 2.
-score IPS   = somme des Poids x Importance des hypothèses IPS vérifiées
-score ASTRE = somme des |Poids| x Importance des hypothèses ASTRE vérifiées
+Moyenne pondérée : les sommes sont divisées par somme(Importance) de toutes les
+hypothèses de la méthode (IPS et ASTRE).
+score IPS   = somme des Poids x Importance des hypothèses IPS vérifiées / somme(Importance)
+score ASTRE = somme des |Poids| x Importance des hypothèses ASTRE vérifiées / somme(Importance)
 score       = score IPS - score ASTRE
 part IPS = score IPS / (score IPS + score ASTRE) :
 > 0.5 + DEMI_LARGEUR_INDECIS -> IPS, < 0.5 - DEMI_LARGEUR_INDECIS -> ASTRE, sinon Indécis.e.
 
 Méthode 3 : nuage de points + clustering. Chaque étudiant est un point
-(score IPS, score ASTRE) calculé avec les hypothèses marquées méthode 3.
+(score IPS, score ASTRE) calculé avec les hypothèses marquées méthode 3
+(sommes brutes, sans division : la moyenne pondérée ne concerne que les méthodes 1 et 2).
 Les étudiants sont regroupés par K-means (codé à la main ci-dessous) :
 - K_CLUSTERS clusters « libres », nommés IPS ou ASTRE selon le côté de la diagonale
   (IPS = ASTRE) où se trouve leur centre ;
@@ -38,6 +41,8 @@ FICHIER_REPONSES = DOSSIER / "Questionnaire 3A (réponses) - Réponses au formul
 FICHIER_SCORES = DOSSIER / "score.csv"
 
 METHODES = (1, 2, 3)
+# Méthodes dont le score est une moyenne pondérée (divisé par la somme des importances)
+METHODES_MOYENNE = (1, 2)
 # Part du score max atteinte par un étudiant résolu à aller en IPS
 PART_SCORE_IPS = 0.8
 # Méthode 1 : Indécis.e si |score - score_ref / 2| <= DEMI_LARGEUR_INDECIS x score_ref
@@ -170,17 +175,27 @@ def calculer_scores(methode):
     # Ordre chronologique de réponse (le fichier n'est pas forcément trié)
     reponses.sort(key=lambda rep: datetime.strptime(rep[0], "%d/%m/%Y %H:%M:%S"))
 
+    diviseur = diviseur_methode(methode)
     scores = {}
     for rep in reponses:
         verifiees = evaluer(rep)
         points = [poids * imp for h, (poids, imp) in hypotheses.items() if verifiees.get(h)]
-        scores[rep[1].strip()] = (sum(p for p in points if p > 0), -sum(p for p in points if p < 0))
+        scores[rep[1].strip()] = (sum(p for p in points if p > 0) / diviseur,
+                                  -sum(p for p in points if p < 0) / diviseur)
     return scores
+
+
+def diviseur_methode(methode):
+    """Somme des importances pour une moyenne pondérée (méthodes 1 et 2), 1 sinon (somme brute)."""
+    if methode in METHODES_MOYENNE:
+        return sum(imp for _, imp in charger_hypotheses(methode).values())
+    return 1
 
 
 def calculer_score_max(methode=1):
     """Score IPS max : toutes les hypothèses IPS de la méthode vérifiées."""
-    return sum(poids * imp for poids, imp in charger_hypotheses(methode).values() if poids > 0)
+    total = sum(poids * imp for poids, imp in charger_hypotheses(methode).values() if poids > 0)
+    return total / diviseur_methode(methode)
 
 
 def score_reference(score_max):
@@ -318,9 +333,9 @@ def ecrire_scores(scores, methode, predits):
         for etudiant, (ips, astre) in scores.items():
             ecrivain.writerow({
                 "etudiant": etudiant,
-                "score": f"{ips - astre:g}",
-                "score_ips": f"{ips:g}",
-                "score_astre": f"{astre:g}",
+                "score": f"{ips - astre:.4f}",
+                "score_ips": f"{ips:.4f}",
+                "score_astre": f"{astre:.4f}",
                 "prédiction": predits[etudiant],
                 "méthode": methode,
             })
@@ -341,12 +356,12 @@ if __name__ == "__main__":
         if methode == 1:
             score_max = calculer_score_max(1)
             basse, haute = bornes_indecis(score_max)
-            print(f"Score max : {score_max:g} | score IPS de référence ({PART_SCORE_IPS:.0%}) : "
-                  f"{score_reference(score_max):g} | Indécis.e entre {basse:g} et {haute:g}")
+            print(f"Score max : {score_max:.3f} | score IPS de référence ({PART_SCORE_IPS:.0%}) : "
+                  f"{score_reference(score_max):.3f} | Indécis.e entre {basse:.3f} et {haute:.3f}")
         for etudiant, (ips, astre) in scores.items():
             if methode == 1:
-                detail = f"{ips:g}"
+                detail = f"{ips:.3f}"
             else:
-                detail = f"IPS {ips:g} / ASTRE {astre:g} (part IPS {part_ips(ips, astre):.0%})"
+                detail = f"IPS {ips:.3f} / ASTRE {astre:.3f} (part IPS {part_ips(ips, astre):.0%})"
             print(f"{etudiant} : {detail} -> {predits[etudiant]}")
     print(f"Scores écrits dans {FICHIER_SCORES.name}")

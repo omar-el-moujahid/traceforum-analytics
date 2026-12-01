@@ -7,6 +7,11 @@ orientent vers IPS, vers le bas ceux qui orientent vers ASTRE.
 Méthode 3 : nuage de points, un point par étudiant (score IPS, score ASTRE),
 coloré selon son cluster K-means ; chaque cluster est entouré d'un cercle
 et son centre est marqué d'une croix.
+
+Survol : dans les méthodes 1 et 2, passer la souris sur une barre affiche le numéro
+étudiant et le détail de ses scores. Au-delà de MAX_ETIQUETTES étudiants, les numéros
+sous les barres et les étiquettes de prédiction sont masqués (illisibles) : le survol
+reste le moyen de lire le détail.
 """
 import csv
 from pathlib import Path
@@ -18,7 +23,11 @@ from matplotlib.transforms import blended_transform_factory
 from matplotlib.patches import Circle, Patch
 
 from calcul_score import (CLUSTER_INDECIS, K_CLUSTERS, PART_SCORE_IPS, bornes_indecis,
-                          calculer_score_max, clustering, distance2, score_reference)
+                          calculer_score_max, clustering, distance2, part_ips, score_reference)
+
+# Au-delà de ce nombre d'étudiants, on masque les numéros sous les barres et les étiquettes
+# de prédiction de la méthode 2 (le détail reste accessible au survol)
+MAX_ETIQUETTES = 30
 
 # Marge (en points de score) entre le point le plus éloigné d'un cluster et son cercle
 MARGE_CERCLE = 1.2
@@ -71,25 +80,33 @@ def tracer_methode1(ax, lignes):
 
     # Zone d'indécision autour de score_ref / 2
     ax.axhspan(basse, haute, color="#f0f0f0", zorder=0)
-    ax.bar(etudiants, valeurs, color=couleurs, width=0.6)
+    barres = ax.bar(etudiants, valeurs, color=couleurs, width=0.6)
     ax.axhline(ref / 2, color="#999999", linewidth=1, linestyle="--")
     ax.axhline(ref, color=COULEUR_IPS, linewidth=1, linestyle=":")
-    ax.text(len(etudiants) - 0.5, ref, f"IPS résolu ({PART_SCORE_IPS:.0%} du max = {ref:g})",
+    ax.text(len(etudiants) - 0.5, ref, f"IPS résolu ({PART_SCORE_IPS:.0%} du max = {ref:.2f})",
             ha="right", va="bottom", fontsize=8, color="#555555")
     ax.set_ylim(0, score_max)
 
     mettre_en_forme(ax, "Score de prédiction de filière par étudiant — méthode 1",
-                    f"Score (max = {score_max:g})")
+                    f"Moyenne pondérée (max = {score_max:.2f})")
     ax.legend(
         handles=[
             Patch(color=COULEUR_IPS, label="IPS"),
-            Patch(color=COULEUR_INDECIS, label=f"Indécis.e ({basse:g} – {haute:g})"),
+            Patch(color=COULEUR_INDECIS, label=f"Indécis.e ({basse:.2f} – {haute:.2f})"),
             Patch(color=COULEUR_ASTRE, label="ASTRE"),
         ],
         frameon=False,
         loc="upper left",
         fontsize=8,
     )
+
+    # Texte affiché au survol de chaque barre
+    return [
+        (barre, f"{l['etudiant']}\n"
+                f"Score : {l['ips']:.3f} ({l['ips'] / score_max:.0%} du max)\n"
+                f"Prédiction : {l['prediction']}")
+        for barre, l in zip(barres, lignes)
+    ]
 
 
 def tracer_methode2(ax, lignes):
@@ -98,8 +115,8 @@ def tracer_methode2(ax, lignes):
     astre = [-l["astre"] for l in lignes]
     nets = [l["score"] for l in lignes]
 
-    ax.bar(etudiants, ips, color=COULEUR_IPS, width=0.6)
-    ax.bar(etudiants, astre, color=COULEUR_ASTRE, width=0.6)
+    barres_ips = ax.bar(etudiants, ips, color=COULEUR_IPS, width=0.6)
+    barres_astre = ax.bar(etudiants, astre, color=COULEUR_ASTRE, width=0.6)
     ax.axhline(0, color="#555555", linewidth=1)
     # Score net (IPS - ASTRE) de chaque étudiant
     ax.scatter(etudiants, nets, marker="D", s=40, color="white", edgecolor=COULEUR_TEXTE,
@@ -110,7 +127,7 @@ def tracer_methode2(ax, lignes):
     bas = min(astre)
     ax.set_ylim(bas * 1.35, max(ips) * 1.1)
     position = blended_transform_factory(ax.transData, ax.transAxes)
-    for x, l in enumerate(lignes):
+    for x, l in enumerate(lignes if len(lignes) <= MAX_ETIQUETTES else []):
         couleur = COULEURS.get(l["prediction"], COULEUR_INDECIS)
         ax.text(x, 0.03, l["prediction"], transform=position, ha="center", va="bottom",
                 fontsize=9, fontweight="bold", color=COULEUR_TEXTE, zorder=4,
@@ -118,7 +135,7 @@ def tracer_methode2(ax, lignes):
                           edgecolor=couleur, linewidth=1.5))
 
     mettre_en_forme(ax, "Signaux IPS et ASTRE par étudiant — méthode 2",
-                    "Points (↑ IPS / ↓ ASTRE)")
+                    "Moyenne pondérée (↑ IPS / ↓ ASTRE)")
     ax.legend(
         handles=[
             Patch(color=COULEUR_IPS, label="Réponses orientées IPS"),
@@ -130,6 +147,18 @@ def tracer_methode2(ax, lignes):
         loc="upper left",
         fontsize=8,
     )
+
+    # Texte affiché au survol : le même pour la barre IPS et la barre ASTRE d'un étudiant
+    survol = []
+    for b_ips, b_astre, l in zip(barres_ips, barres_astre, lignes):
+        texte = (f"{l['etudiant']}\n"
+                 f"Score IPS : {l['ips']:.3f}\n"
+                 f"Score ASTRE : {l['astre']:.3f}\n"
+                 f"Score net : {l['score']:+.3f}\n"
+                 f"Part IPS : {part_ips(l['ips'], l['astre']):.0%}\n"
+                 f"Prédiction : {l['prediction']}")
+        survol += [(b_ips, texte), (b_astre, texte)]
+    return survol
 
 
 def tracer_methode3(ax, lignes):
@@ -192,6 +221,46 @@ def tracer_methode3(ax, lignes):
         ax.spines[cote].set_visible(False)
 
 
+def activer_survol(fig, zones):
+    """Affiche une infobulle quand la souris passe sur une barre.
+
+    `zones` : {ax: [(barre, texte), ...]}. Une infobulle (annotation masquée) est créée
+    par graphique ; à chaque mouvement de souris on cherche la barre survolée.
+    """
+    infobulles = {}
+    for ax in zones:
+        bulle = ax.annotate("", xy=(0, 0), xytext=(12, 12), textcoords="offset points",
+                            fontsize=9, color=COULEUR_TEXTE, zorder=10, multialignment="left",
+                            bbox=dict(boxstyle="round,pad=0.5", facecolor="white",
+                                      edgecolor="#999999", alpha=0.95))
+        bulle.set_visible(False)
+        infobulles[ax] = bulle
+
+    def au_mouvement(event):
+        modifie = False
+        for ax, elements in zones.items():
+            bulle = infobulles[ax]
+            trouve = None
+            if event.inaxes is ax:
+                trouve = next((t for barre, t in elements if barre.contains(event)[0]), None)
+            if trouve:
+                # Infobulle à gauche du curseur dans la moitié droite, pour qu'elle reste visible
+                a_droite = event.x > ax.bbox.x0 + ax.bbox.width / 2
+                bulle.xy = (event.xdata, event.ydata)
+                bulle.set_text(trouve)
+                bulle.set_position((-12 if a_droite else 12, 12))
+                bulle.set_horizontalalignment("right" if a_droite else "left")
+                bulle.set_visible(True)
+                modifie = True
+            elif bulle.get_visible():
+                bulle.set_visible(False)
+                modifie = True
+        if modifie:
+            fig.canvas.draw_idle()
+
+    fig.canvas.mpl_connect("motion_notify_event", au_mouvement)
+
+
 def tracer():
     """Méthodes 1 et 2 empilées à gauche (mêmes étudiants en abscisse),
     nuage de points de la méthode 3 à droite."""
@@ -203,13 +272,18 @@ def tracer():
     fig, axes = plt.subplot_mosaic([["m1", "m3"], ["m2", "m3"]], figsize=(18, 10),
                                    width_ratios=[1.4, 1])
     axes["m2"].sharex(axes["m1"])
-    tracer_methode1(axes["m1"], donnees[1])
-    tracer_methode2(axes["m2"], donnees[2])
+    survol_m1 = tracer_methode1(axes["m1"], donnees[1])
+    survol_m2 = tracer_methode2(axes["m2"], donnees[2])
     tracer_methode3(axes["m3"], donnees[3])
+    activer_survol(fig, {axes["m1"]: survol_m1, axes["m2"]: survol_m2})
 
     axes["m1"].tick_params(axis="x", labelbottom=False)
-    axes["m2"].set_xlabel("Numéro étudiant (ordre de réponse)")
-    axes["m2"].tick_params(axis="x", rotation=45)
+    if len(donnees[2]) <= MAX_ETIQUETTES:
+        axes["m2"].set_xlabel("Numéro étudiant (ordre de réponse) — survoler une barre pour le détail")
+        axes["m2"].tick_params(axis="x", rotation=45)
+    else:
+        axes["m2"].set_xlabel("Étudiants (ordre de réponse) — survoler une barre pour le détail")
+        axes["m2"].tick_params(axis="x", labelbottom=False, length=0)
     fig.suptitle("Comparaison des méthodes de prédiction de filière", fontsize=13)
     fig.tight_layout()
     plt.show()
