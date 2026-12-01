@@ -1,37 +1,37 @@
 ID, Hypothèse, Poids, Degré d'Importance, Méthode
-H1,"L'étudiant cite Informatique (ou POO / COO) parmi ses matières préférées",1,4,1;2
+H1,"L'étudiant cite Informatique (ou POO / COO) parmi ses matières préférées",1,4,1;2;3
 H2,"L'étudiant ne cite ni Électronique ni Physique parmi ses matières préférées",1,3,1
-H3,"Il cite un langage orienté application ou interface (Web, Java, C#, WordPress)",1,5,1;2
+H3,"Il cite un langage orienté application ou interface (Web, Java, C#, WordPress)",1,5,1;2;3
 H4,"Il ne cite aucun langage bas niveau (C, C++, Assembleur, Rust)",1,4,1
-H5,"L'étudiant vient d'une formation informatique (Bachelor / Licence / BUT info) ou d'une Prépa BL",1,3,1;2
-H6,"L'étudiant programme sur son temps personnel",0.5,2,1;2
-H7,"L'étudiant joue 2h ou plus par jour aux jeux vidéo",1,2,1;2
-H8,"Dans un jeu vidéo, il recherche surtout les graphismes ou le gameplay (sensibilité à l'expérience utilisateur)",1,2,1;2
+H5,"L'étudiant vient d'une formation informatique (Bachelor / Licence / BUT info) ou d'une Prépa BL",1,3,1;2;3
+H6,"L'étudiant programme sur son temps personnel",0.5,2,1;2;3
+H7,"L'étudiant joue 2h ou plus par jour aux jeux vidéo",1,2,1;2;3
+H8,"Dans un jeu vidéo, il recherche surtout les graphismes ou le gameplay (sensibilité à l'expérience utilisateur)",1,2,1;2;3
 H9,"L'étudiant n'a jamais utilisé Linux en dehors des cours",0.5,2,1
-H10,"L'OS qu'il utilise le plus est MacOS",1,3,1;2
-H11,"Il vise au moins une entreprise du logiciel (Meta / Google / Apple, Covéa, SopraSteria)",1,5,1;2
+H10,"L'OS qu'il utilise le plus est MacOS",1,3,1;2;3
+H11,"Il vise au moins une entreprise du logiciel (Meta / Google / Apple, Covéa, SopraSteria)",1,5,1;2;3
 H12,"Il ne vise aucune entreprise de l'embarqué (STMicroelectronics, Thalès, Airbus, Safran, Naval Group, SII)",1,4,1
-H13,"Il s'intéresse aux Jeux vidéo, à la Réalité virtuelle ou aux Smartphones",1,3,1;2
+H13,"Il s'intéresse aux Jeux vidéo, à la Réalité virtuelle ou aux Smartphones",1,3,1;2;3
 H14,"Il ne s'intéresse ni aux Robots, ni à l'Espace, ni aux Voitures électriques",1,3,1
-H15,"L'étudiant critique l'interface du questionnaire (sens de l'ergonomie)",1,2,1;2
-H16,"L'étudiant cite des matières humaines (Anglais, PPP) parmi ses préférées (intérêt pour le facteur humain)",0.5,1,1;2
-H17,"L'étudiant est pour l'utilisation de l'IA dans l'apprentissage",0.5,1,1;2
-H18,"La renommée de l'entreprise est un critère d'attrait (marques grand public)",0.5,1,1;2
-H19,"L'étudiant préfère une petite structure de moins de 15 personnes (start-up, souvent logicielle)",0.5,1,1;2
-H20,"L'étudiant prend ses notes sur ordinateur",0.5,1,1;2
-H21,"L'étudiant cite Électronique, Physique ou Architecture matériel parmi ses matières préférées",-1,4,2
-H22,"Il cite un langage bas niveau (C, C++, Assembleur, Rust)",-1,5,2
-H23,"L'étudiant a déjà utilisé Linux en dehors des cours",-1,3,2
-H24,"L'OS qu'il utilise le plus est Linux (Ubuntu / Autre Linux)",-1,3,2
-H25,"Il vise au moins une entreprise de l'embarqué (STMicroelectronics, Thalès, Airbus, Safran, Naval Group, SII)",-1,5,2
-H26,"Il vise une entreprise de systèmes industriels (SNCF, VINCI)",-0.5,2,2
-H27,"Il s'intéresse aux Robots, à l'Espace ou aux Voitures électriques",-1,3,2
-H28,"L'étudiant vient d'une prépa scientifique, d'un BTS ou d'une faculté de technologie",-0.5,2,2
-H29,"L'étudiant cite Maths parmi ses matières préférées sans citer Informatique",-0.5,2,2
-H30,"L'étudiant ne joue pas aux jeux vidéo",-0.5,2,2
-H31,"Dans un jeu vidéo, il recherche surtout la difficulté (goût du défi technique)",-0.5,1,2
-H32,"L'étudiant trouve que l'interface « fait l'affaire » (approche fonctionnelle)",-0.5,1,2
-H33,"L'étudiant est contre l'utilisation de l'IA dans l'apprentissage (maîtrise bas niveau)",-0.5,1,2
-H34,"L'étudiant préfère une grande entreprise de plus de 1000 personnes (industrie)",-0.5,1,2
-H35,"Pour travailler à l'étranger, il choisirait l'Allemagne (industrie automobile / embarquée)",-0.5,1,2
-H36,"Il s'intéresse à la Cybersécurité et a déjà utilisé Linux (sécurité système)",-0.5,1,2
+H15,"L'étudiant critique l'interface du questionnaire (sens de l'ergonomie)",1,2,1;2;3
+H16,"L'étudiant cite des matières humaines (Anglais, PPP) parmi ses préférées (intérêt pour le facteur humain)",0.5,1,1;2;3
+H17,"L'étudiant est pour l'utilisation de l'IA dans l'apprentissage",0.5,1,1;2;3
+H18,"La renommée de l'entreprise est un critère d'attrait (marques grand public)",0.5,1,1;2;3
+H19,"L'étudiant préfère une petite structure de moins de 15 personnes (start-up, souvent logicielle)",0.5,1,1;2;3
+H20,"L'étudiant prend ses notes sur ordinateur",0.5,1,1;2;3
+H21,"L'étudiant cite Électronique, Physique ou Architecture matériel parmi ses matières préférées",-1,4,2;3
+H22,"Il cite un langage bas niveau (C, C++, Assembleur, Rust)",-1,5,2;3
+H23,"L'étudiant a déjà utilisé Linux en dehors des cours",-1,3,2;3
+H24,"L'OS qu'il utilise le plus est Linux (Ubuntu / Autre Linux)",-1,3,2;3
+H25,"Il vise au moins une entreprise de l'embarqué (STMicroelectronics, Thalès, Airbus, Safran, Naval Group, SII)",-1,5,2;3
+H26,"Il vise une entreprise de systèmes industriels (SNCF, VINCI)",-0.5,2,2;3
+H27,"Il s'intéresse aux Robots, à l'Espace ou aux Voitures électriques",-1,3,2;3
+H28,"L'étudiant vient d'une prépa scientifique, d'un BTS ou d'une faculté de technologie",-0.5,2,2;3
+H29,"L'étudiant cite Maths parmi ses matières préférées sans citer Informatique",-0.5,2,2;3
+H30,"L'étudiant ne joue pas aux jeux vidéo",-0.5,2,2;3
+H31,"Dans un jeu vidéo, il recherche surtout la difficulté (goût du défi technique)",-0.5,1,2;3
+H32,"L'étudiant trouve que l'interface « fait l'affaire » (approche fonctionnelle)",-0.5,1,2;3
+H33,"L'étudiant est contre l'utilisation de l'IA dans l'apprentissage (maîtrise bas niveau)",-0.5,1,2;3
+H34,"L'étudiant préfère une grande entreprise de plus de 1000 personnes (industrie)",-0.5,1,2;3
+H35,"Pour travailler à l'étranger, il choisirait l'Allemagne (industrie automobile / embarquée)",-0.5,1,2;3
+H36,"Il s'intéresse à la Cybersécurité et a déjà utilisé Linux (sécurité système)",-0.5,1,2;3

@@ -15,8 +15,18 @@ score ASTRE = somme des |Poids| x Importance des hypothèses ASTRE vérifiées
 score       = score IPS - score ASTRE
 part IPS = score IPS / (score IPS + score ASTRE) :
 > 0.5 + DEMI_LARGEUR_INDECIS -> IPS, < 0.5 - DEMI_LARGEUR_INDECIS -> ASTRE, sinon Indécis.e.
+
+Méthode 3 : nuage de points + clustering. Chaque étudiant est un point
+(score IPS, score ASTRE) calculé avec les hypothèses marquées méthode 3.
+Les étudiants sont regroupés par K-means (codé à la main ci-dessous) :
+- K_CLUSTERS clusters « libres », nommés IPS ou ASTRE selon le côté de la diagonale
+  (IPS = ASTRE) où se trouve leur centre ;
+- si CLUSTER_INDECIS, un cluster Indécis.e en plus, dont le centre est contraint
+  de rester sur la diagonale IPS = ASTRE : il capte les étudiants qui ont à peu près
+  autant de signaux IPS que de signaux ASTRE.
 """
 import csv
+import random
 import re
 import unicodedata
 from datetime import datetime
@@ -27,12 +37,19 @@ FICHIER_HYPOTHESES = DOSSIER / "Hypothèses.csv"
 FICHIER_REPONSES = DOSSIER / "Questionnaire 3A (réponses) - Réponses au formulaire 1.csv"
 FICHIER_SCORES = DOSSIER / "score.csv"
 
-METHODES = (1, 2)
+METHODES = (1, 2, 3)
 # Part du score max atteinte par un étudiant résolu à aller en IPS
 PART_SCORE_IPS = 0.8
 # Méthode 1 : Indécis.e si |score - score_ref / 2| <= DEMI_LARGEUR_INDECIS x score_ref
 # Méthode 2 : Indécis.e si |part IPS - 0.5| <= DEMI_LARGEUR_INDECIS
 DEMI_LARGEUR_INDECIS = 0.1
+# Méthode 3 : nombre de clusters libres de K-means (IPS / ASTRE)
+K_CLUSTERS = 2
+# Méthode 3 : ajoute un cluster Indécis.e dont le centre reste sur la diagonale IPS = ASTRE
+CLUSTER_INDECIS = True
+# Nombre de lancements de K-means (on garde le meilleur) et graine pour des résultats reproductibles
+N_LANCEMENTS = 20
+GRAINE = 42
 ENTETE = ["etudiant", "score", "score_ips", "score_astre", "prédiction", "méthode"]
 
 ENTREPRISES_EMBARQUE = ["stmicro", "thales", "airbus", "safran", "naval", "sii"]
@@ -203,13 +220,91 @@ def prediction_m2(score_ips, score_astre):
     return "Indécis.e"
 
 
-def predire(methode, score_ips, score_astre):
+def distance2(a, b):
+    """Carré de la distance euclidienne entre deux points."""
+    return sum((x - y) ** 2 for x, y in zip(a, b))
+
+
+def centre(points):
+    """Point moyen (barycentre) d'une liste de points."""
+    return tuple(sum(coord) / len(points) for coord in zip(*points))
+
+
+def projeter_diagonale(point):
+    """Point de la diagonale IPS = ASTRE le plus proche de `point`."""
+    m = (point[0] + point[1]) / 2
+    return (m, m)
+
+
+def kmeans(points, k, n_lancements=N_LANCEMENTS, graine=GRAINE, max_iter=100, contraintes=None):
+    """K-means : renvoie (affectations, centres).
+
+    1. On choisit k points au hasard comme centres de départ.
+    2. Chaque point est affecté au centre le plus proche.
+    3. Chaque centre est déplacé au barycentre de ses points.
+    4. On répète 2 et 3 jusqu'à ce que les affectations ne changent plus.
+    Le résultat dépend du départ, donc on lance l'algorithme plusieurs fois
+    et on garde celui dont l'inertie (somme des distances² au centre) est la plus faible.
+
+    `contraintes` : liste de k fonctions (ou None) appliquées au centre de chaque cluster
+    après chaque déplacement, pour le forcer à rester dans une zone (ex. la diagonale).
+    """
+    contraintes = contraintes or [None] * k
+    contraindre = lambda c, p: contraintes[c](p) if contraintes[c] else p
+    hasard = random.Random(graine)
+    meilleur = None
+    for _ in range(n_lancements):
+        centres = [contraindre(c, p) for c, p in enumerate(hasard.sample(points, k))]
+        affectations = None
+        for _ in range(max_iter):
+            nouvelles = [min(range(k), key=lambda c: distance2(p, centres[c])) for p in points]
+            if nouvelles == affectations:
+                break
+            affectations = nouvelles
+            for c in range(k):
+                membres = [p for p, a in zip(points, affectations) if a == c]
+                if membres:  # un cluster vide garde son ancien centre
+                    centres[c] = contraindre(c, centre(membres))
+        inertie = sum(distance2(p, centres[a]) for p, a in zip(points, affectations))
+        if meilleur is None or inertie < meilleur[0]:
+            meilleur = (inertie, affectations, list(centres))
+    return meilleur[1], meilleur[2]
+
+
+def clustering(points, k=K_CLUSTERS, indecis=CLUSTER_INDECIS):
+    """Méthode 3 : renvoie (affectations, centres, noms des clusters).
+
+    Les k premiers clusters sont libres et nommés IPS ou ASTRE selon le côté de la
+    diagonale où tombe leur centre (plusieurs clusters peuvent porter le même nom :
+    sous-groupes d'une même filière). Si `indecis`, le dernier cluster a son centre
+    contraint sur la diagonale IPS = ASTRE et s'appelle Indécis.e.
+    """
+    contraintes = [None] * k + ([projeter_diagonale] if indecis else [])
+    affectations, centres = kmeans(points, len(contraintes), contraintes=contraintes)
+    noms = {c: "IPS" if part_ips(*centres[c]) > 0.5 else "ASTRE" for c in range(k)}
+    if indecis:
+        noms[k] = "Indécis.e"
+    return affectations, centres, noms
+
+
+def predire_clusters(scores):
+    """Méthode 3 : {etudiant: nom du cluster}."""
+    etudiants = list(scores)
+    affectations, _, noms = clustering([scores[e] for e in etudiants])
+    return {e: noms[a] for e, a in zip(etudiants, affectations)}
+
+
+def predictions(methode, scores):
+    """{etudiant: prédiction} pour une méthode."""
+    if methode == 3:
+        return predire_clusters(scores)
     if methode == 1:
-        return prediction(score_ips, calculer_score_max(1))
-    return prediction_m2(score_ips, score_astre)
+        score_max = calculer_score_max(1)
+        return {e: prediction(ips, score_max) for e, (ips, _) in scores.items()}
+    return {e: prediction_m2(ips, astre) for e, (ips, astre) in scores.items()}
 
 
-def ecrire_scores(scores, methode):
+def ecrire_scores(scores, methode, predits):
     """Remplace les lignes de cette méthode dans score.csv, en gardant celles des autres méthodes."""
     autres = []
     if FICHIER_SCORES.exists():
@@ -226,7 +321,7 @@ def ecrire_scores(scores, methode):
                 "score": f"{ips - astre:g}",
                 "score_ips": f"{ips:g}",
                 "score_astre": f"{astre:g}",
-                "prédiction": predire(methode, ips, astre),
+                "prédiction": predits[etudiant],
                 "méthode": methode,
             })
 
@@ -234,8 +329,15 @@ def ecrire_scores(scores, methode):
 if __name__ == "__main__":
     for methode in METHODES:
         scores = calculer_scores(methode)
-        ecrire_scores(scores, methode)
+        predits = predictions(methode, scores)
+        ecrire_scores(scores, methode, predits)
         print(f"--- Méthode {methode} ---")
+        if methode == 3:
+            _, centres, noms = clustering(list(scores.values()))
+            print(f"K-means : {K_CLUSTERS} clusters libres"
+                  + (" + 1 cluster Indécis.e sur la diagonale" if CLUSTER_INDECIS else "")
+                  + " | centres (IPS, ASTRE) : "
+                  + ", ".join(f"({i:.1f}, {a:.1f}) -> {noms[c]}" for c, (i, a) in enumerate(centres)))
         if methode == 1:
             score_max = calculer_score_max(1)
             basse, haute = bornes_indecis(score_max)
@@ -246,5 +348,5 @@ if __name__ == "__main__":
                 detail = f"{ips:g}"
             else:
                 detail = f"IPS {ips:g} / ASTRE {astre:g} (part IPS {part_ips(ips, astre):.0%})"
-            print(f"{etudiant} : {detail} -> {predire(methode, ips, astre)}")
+            print(f"{etudiant} : {detail} -> {predits[etudiant]}")
     print(f"Scores écrits dans {FICHIER_SCORES.name}")
